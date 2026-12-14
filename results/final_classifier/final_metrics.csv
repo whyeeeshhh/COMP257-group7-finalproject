@@ -1,0 +1,5 @@
+model,split,accuracy,precision,recall,f1
+CNN,validation,1.0,1.0,1.0,1.0
+CNN,test,0.9882352941176471,0.9875,0.99,0.9873015873015873
+CNN + cluster distances,validation,1.0,1.0,1.0,1.0
+CNN + cluster distances,test,0.9882352941176471,0.99,0.99,0.9888888888888889

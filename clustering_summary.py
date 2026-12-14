@@ -3,6 +3,7 @@ COMP 257 - Group 7 - Final Project
 Summary figures for the report: PCA component choice and the final clustering models
 
 - PCA with 10 / 20 / 50 / 100 components: explained variance and reconstructions
+- UMAP (same settings as Wilfred_UMAP_KMeans.py) + K-Means, and a 2D PCA vs UMAP plot
 - re-fits the clustering settings chosen in clustering_w_pca.py on PCA (95%) features
   K-Means k=19, DBSCAN eps=9 min_samples=3, Ward k=37, GMM 25 components (diag)
 - 2D plots of each clustering next to the true identities, plus purity per cluster
@@ -165,3 +166,45 @@ plt.show()
 km = purities["K-Means (k=19)"].sort_values("purity").head(5)
 print("\nleast pure K-Means clusters")
 print(km)
+km_labels = models["K-Means (k=19)"]
+km_comp = pd.crosstab(km_labels, pd.Series(y_train).map(lambda i: f"1{'abcdefghijklmnopqrst'[i]}"))
+worst = purities["K-Means (k=19)"].sort_values("purity").index[:5]
+worst_comp = km_comp.loc[worst]
+worst_comp = worst_comp.loc[:, (worst_comp > 0).any()]
+worst_comp.to_csv(f"{OUT_DIR}/kmeans_least_pure_composition.csv")
+
+
+# UMAP - same settings as Wilfred_UMAP_KMeans.py, plus a 2D version just for plotting
+
+from umap import UMAP
+
+y_test = data["y_test"]
+umap10 = UMAP(n_components=10, n_neighbors=10, min_dist=0.05, random_state=SEED, n_jobs=1)
+U_train = umap10.fit_transform(X_train)
+U_test = umap10.transform(X_test)
+umap_km = KMeans(n_clusters=20, n_init=10, random_state=SEED).fit(U_train)
+test_clusters = umap_km.predict(U_test)
+umap_purity = pd.crosstab(test_clusters, y_test).max(axis=1).sum() / len(y_test)
+umap_row = pd.DataFrame([{
+    "train ARI": adjusted_rand_score(y_train, umap_km.labels_),
+    "test ARI": adjusted_rand_score(y_test, test_clusters),
+    "test NMI": normalized_mutual_info_score(y_test, test_clusters),
+    "test purity": umap_purity,
+}])
+print("\nUMAP (10D) + K-Means k=20")
+print(umap_row.round(3).to_string(index=False))
+umap_row.to_csv(f"{OUT_DIR}/umap_kmeans.csv", index=False)
+
+U2 = UMAP(n_components=2, n_neighbors=10, min_dist=0.05, random_state=SEED, n_jobs=1).fit_transform(X_train)
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+axes[0].scatter(Z[:, 0], Z[:, 1], c=y_train, cmap="tab20", s=12)
+axes[0].set_title("PCA (first 2 components)")
+axes[1].scatter(U2[:, 0], U2[:, 1], c=y_train, cmap="tab20", s=12)
+axes[1].set_title("UMAP (2 components)")
+for ax in axes:
+    ax.set_xticks([])
+    ax.set_yticks([])
+plt.suptitle("training images coloured by person")
+plt.tight_layout()
+plt.savefig(f"{OUT_DIR}/pca_vs_umap_2d.png", dpi=150)
+plt.show()

@@ -294,3 +294,37 @@ plt.savefig(f"{OUT_DIR}/cluster_feature_comparison.png", dpi=150)
 plt.show()
 
 print("\nsaved models to models/ and results to", OUT_DIR)
+
+
+# simple block diagram of the final CNN for the report
+
+from matplotlib.patches import FancyBboxPatch
+
+blocks = [
+    ("Input\n112x92x1", "#d9d9d9"),
+    ("Augment\nshift/rotate/zoom", "#d9d9d9"),
+    ("Conv 32 + ReLU\nMaxPool\n56x46", "#9ecae1"),
+    ("Conv 64 + ReLU\nMaxPool\n28x23", "#9ecae1"),
+    ("Conv 128 + ReLU\nMaxPool\n14x11", "#6baed6"),
+    ("Conv 128 + ReLU\nMaxPool\n7x5", "#6baed6"),
+    ("Flatten\n4480", "#fdd0a2"),
+    ("Dense 128\nReLU", "#fdae6b"),
+    ("Dropout\n0.5", "#fdae6b"),
+    ("Dense 20\nsoftmax", "#a1d99b"),
+]
+fig, ax = plt.subplots(figsize=(15, 2.6))
+w, gap = 1.25, 0.25
+for i, (text, colour) in enumerate(blocks):
+    x = i * (w + gap)
+    ax.add_patch(FancyBboxPatch((x, 0), w, 1.4, boxstyle="round,pad=0.03", fc=colour, ec="black"))
+    ax.text(x + w / 2, 0.7, text, ha="center", va="center", fontsize=9)
+    if i < len(blocks) - 1:
+        ax.annotate("", xy=(x + w + gap, 0.7), xytext=(x + w, 0.7), arrowprops=dict(arrowstyle="->"))
+ax.text(len(blocks) * (w + gap) / 2, -0.35,
+        "all conv and dense layers use L2 = 1e-4, augmentation only runs during training", ha="center", fontsize=9)
+ax.set_xlim(-0.1, len(blocks) * (w + gap))
+ax.set_ylim(-0.6, 1.6)
+ax.axis("off")
+plt.tight_layout()
+plt.savefig(f"{OUT_DIR}/cnn_architecture.png", dpi=150)
+plt.show()

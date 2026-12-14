@@ -1120,3 +1120,227 @@ display_cluster_faces(
     "GMM Test",
     max_faces=12
 )
+
+
+# ============================================================
+# CONSOLIDATED CLUSTERING RESULTS
+# ============================================================
+
+def get_clustering_metrics(X, y_true, labels, exclude_noise=False):
+    """
+    Calculate consistent clustering metrics.
+    For DBSCAN, silhouette and purity are calculated on
+    assigned samples, while ARI and NMI include noise.
+    """
+
+    X = np.asarray(X)
+    y_true = np.asarray(y_true)
+    labels = np.asarray(labels)
+
+    noise_mask = labels == -1
+    assigned_mask = ~noise_mask if exclude_noise else np.ones(len(labels), dtype=bool)
+
+    assigned_labels = labels[assigned_mask]
+    assigned_X = X[assigned_mask]
+    assigned_y = y_true[assigned_mask]
+
+    n_clusters = len(np.unique(assigned_labels))
+    n_noise = int(np.sum(noise_mask))
+    coverage = float(np.mean(~noise_mask))
+
+    if 1 < n_clusters < len(assigned_labels):
+        silhouette = silhouette_score(assigned_X, assigned_labels)
+    else:
+        silhouette = np.nan
+
+    ari = adjusted_rand_score(y_true, labels)
+    nmi = normalized_mutual_info_score(y_true, labels)
+
+    if len(assigned_labels) > 0:
+        composition = pd.crosstab(
+            assigned_labels,
+            assigned_y
+        )
+        purity = composition.max(axis=1).sum() / len(assigned_labels)
+    else:
+        purity = np.nan
+
+    return {
+        "Clusters": n_clusters,
+        "Noise Points": n_noise,
+        "Assigned Samples": int(np.sum(assigned_mask)),
+        "Coverage": coverage,
+        "Silhouette": silhouette,
+        "ARI": ari,
+        "NMI": nmi,
+        "Purity": purity
+    }
+
+
+consolidated_results = []
+
+
+def add_result(algorithm, configuration, split, X, y, labels,
+               exclude_noise=False):
+
+    metrics = get_clustering_metrics(
+        X,
+        y,
+        labels,
+        exclude_noise=exclude_noise
+    )
+
+    consolidated_results.append({
+        "Algorithm": algorithm,
+        "Configuration": configuration,
+        "Split": split,
+        "Samples": len(labels),
+        **metrics
+    })
+
+
+# ------------------------------------------------------------
+# K-MEANS
+# ------------------------------------------------------------
+
+add_result(
+    "K-Means",
+    f"k={best_k}, random_state=42, n_init=10",
+    "Train",
+    X_train_pca, y_train, kmeans_train_clusters
+)
+
+add_result(
+    "K-Means",
+    f"k={best_k}, random_state=42, n_init=10",
+    "Validation",
+    X_val_pca, y_val, kmeans_val_clusters
+)
+
+add_result(
+    "K-Means",
+    f"k={best_k}, random_state=42, n_init=10",
+    "Test",
+    X_test_pca, y_test, kmeans_test_labels
+)
+
+
+# ------------------------------------------------------------
+# DBSCAN
+# ------------------------------------------------------------
+
+add_result(
+    "DBSCAN",
+    "eps=9, min_samples=3",
+    "Train",
+    X_train_pca, y_train, dbscan_train_clusters,
+    exclude_noise=True
+)
+
+# DBSCAN has no native predict() method.
+# Validation and test results are intentionally not generated.
+
+
+# ------------------------------------------------------------
+# HIERARCHICAL - WARD
+# ------------------------------------------------------------
+
+add_result(
+    "Hierarchical (Ward)",
+    "linkage=ward, n_clusters=37",
+    "Train",
+    X_train_pca, y_train, ward_37_labels
+)
+
+# AgglomerativeClustering has no native predict() method.
+# Validation and test results are intentionally not generated.
+
+
+# ------------------------------------------------------------
+# GAUSSIAN MIXTURE MODEL
+# ------------------------------------------------------------
+
+add_result(
+    "GMM",
+    f"components={best_gmm_n}, covariance=diag",
+    "Train",
+    X_train_pca, y_train, gmm_labels
+)
+
+add_result(
+    "GMM",
+    f"components={best_gmm_n}, covariance=diag",
+    "Validation",
+    X_val_pca, y_val, best_gmm.predict(X_val_pca)
+)
+
+add_result(
+    "GMM",
+    f"components={best_gmm_n}, covariance=diag",
+    "Test",
+    X_test_pca, y_test, gmm_test_labels
+)
+
+
+# ------------------------------------------------------------
+# OPTIONAL: ADD RESULTS FROM OTHER CLUSTERING SCRIPTS
+# ------------------------------------------------------------
+# Add SOM and Bayesian GMM here once their actual labels
+# and corresponding feature matrices are available.
+#
+# Example:
+#
+# add_result(
+#     "SOM",
+#     "10x10 grid, PCA=50",
+#     "Train",
+#     X_train_som_pca, y_train, som_train_clusters
+# )
+#
+# add_result(
+#     "SOM",
+#     "10x10 grid, PCA=50",
+#     "Test",
+#     X_test_som_pca, y_test, som_test_clusters
+# )
+#
+# Do not add manually copied metrics as if they were
+# recalculated by this script.
+
+
+# ------------------------------------------------------------
+# EXPORT CONSOLIDATED RESULTS
+# ------------------------------------------------------------
+
+consolidated_df = pd.DataFrame(consolidated_results)
+
+column_order = [
+    "Algorithm",
+    "Configuration",
+    "Split",
+    "Samples",
+    "Clusters",
+    "Noise Points",
+    "Assigned Samples",
+    "Coverage",
+    "Silhouette",
+    "ARI",
+    "NMI",
+    "Purity"
+]
+
+consolidated_df = consolidated_df[column_order]
+
+output_path = (
+    f"{RESULTS_DIR}/clustering_consolidated_results.csv"
+)
+
+consolidated_df.to_csv(output_path, index=False)
+
+print("\n" + "=" * 80)
+print("CONSOLIDATED CLUSTERING RESULTS")
+print("=" * 80)
+
+print(consolidated_df.round(4).to_string(index=False))
+
+print(f"\nSaved consolidated results to: {output_path}")

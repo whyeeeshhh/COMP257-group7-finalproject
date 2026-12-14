@@ -1,0 +1,3 @@
+Algorithm,Test Clusters,Test Samples,Overall Purity,Overall Purity (%)
+K-Means,19,85,0.5176470588235295,51.76
+GMM,24,85,0.5529411764705883,55.29
